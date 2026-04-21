@@ -1,32 +1,22 @@
 import { useState } from "react";
 import "./App.css";
-import mondo from "./assets/mondo.png";
-import "bootstrap/dist/css/bootstrap.min.css";
-import {
-  Container,
-  Form,
-  Button,
-  Card,
-  Spinner,
-  Alert,
-  Image,
-} from "react-bootstrap";
+import WeatherCard from "./WeatherCard";
 
 function App() {
   const [city, setCity] = useState("");
   const [weather, setWeather] = useState(null);
-  const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
-  const API_KEY = "81148baa6d9a7c1f5a5aa8ce88d1f15e";
+  const apiKey = "81148baa6d9a7c1f5a5aa8ce88d1f15e";
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    const trimmed = city.trim();
-    if (!trimmed) return;
+  const handleSearch = async (event) => {
+    event.preventDefault();
 
-    if (!API_KEY) {
-      setError("problema con APIKEY");
+    const cityName = city.trim();
+
+    if (!cityName) {
+      setError("Scrivi una città prima di cercare.");
       setWeather(null);
       return;
     }
@@ -35,107 +25,61 @@ function App() {
     setError("");
     setWeather(null);
 
-    fetch(
-      `https://api.openweathermap.org/data/2.5/weather?q=${trimmed}&appid=${API_KEY}&units=metric&lang=it`
-    )
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.cod !== 200) {
-          setError(data.message || "Errore nel recupero del meteo");
-          setLoading(false);
-          return;
-        }
+    try {
+      const response = await fetch(
+        `https://api.openweathermap.org/data/2.5/weather?q=${cityName}&appid=${apiKey}&units=metric&lang=en`
+      );
+      const data = await response.json();
 
-        setWeather(data);
-        setLoading(false);
-      })
-      .catch((err) => {
-        console.error(err);
-        setError("Si è verificato un errore");
-        setLoading(false);
+      if (data.cod !== 200) {
+        setError("Citta non trovata.");
+        return;
+      }
+
+      // Salvo solo i dati utili alla card.
+      setWeather({
+        city: data.name,
+        description: data.weather[0].description,
+        temperature: Math.round(data.main.temp),
+        humidity: data.main.humidity,
+        wind: Math.round(data.wind.speed),
+        main: data.weather[0].main,
       });
+    } catch (error) {
+      console.error(error);
+      setError("Errore nel recupero del meteo.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
-    <Container
-      className="py-5"
-      style={{
-        backgroundImage: `url(${mondo})`,
-        backgroundRepeat: "no-repeat",
-        backgroundPosition: "center",
-        backgroundSize: "cover",
-        backgroundColor: "var(--bs-secondary)",
-        minHeight: "100vh",
-      }}
-    >
-      <h1 className="text-center mb-4 text-white">Meteo App.com</h1>
+    <div className="app">
+      <div className="app-box">
+        <h1 className="title">Weather App</h1>
 
-      <Form
-        onSubmit={handleSubmit}
-        className="mx-auto mb-4"
-        style={{ maxWidth: "400px" }}
-      >
-        <Form.Group>
-          <Form.Label className="text-white fw-bold">
-            Cerca una città
-          </Form.Label>
-          <Form.Control
+        <form className="search-form" onSubmit={handleSearch}>
+          <input
             type="text"
-            placeholder="Es. Napoli, Milano, città laggiù"
+            placeholder="Scrivi una città"
             value={city}
-            onChange={(e) => setCity(e.target.value)}
-            className="mb-2"
+            onChange={(event) => setCity(event.target.value)}
           />
-        </Form.Group>
-        <Button type="submit" variant="primary" className="w-100">
-          Cerca
-        </Button>
-      </Form>
-      {/* parte tre con loading  */}
+          <button type="submit">Cerca</button>
+        </form>
 
-      {loading && (
-        <div className="text-center">
-          <Spinner animation="border" role="status" />
-        </div>
-      )}
+        {loading && <p className="message">Caricamento...</p>}
+        {error && <p className="message error-message">{error}</p>}
 
-      {error && !loading && (
-        <Alert variant="danger" className="text-center">
-          {error}
-        </Alert>
-      )}
+        {!weather && !loading && !error && (
+          <div className="empty-card">
+            Cerca una città per utilizzare il meteo.
+          </div>
+        )}
 
-      {weather && !loading && (
-        <div className="mx-auto" style={{ maxWidth: "400px" }}>
-          <Card className="text-center">
-            <Card.Body classname="bg-dark text-white">
-              <Card.Title>
-                {weather.name}, {weather.sys.country}
-              </Card.Title>
-              <Card.Text className="text-capitalize">
-                {weather.weather[0].description}
-              </Card.Text>
-              <div>
-                <Image
-                  src={`https://openweathermap.org/img/wn/${weather.weather[0].icon}@2x.png`}
-                  alt={weather.weather[0].description}
-                  rounded
-                />
-              </div>
-              <p className="card-text mb-1">
-                Temperatura: <strong>{Math.round(weather.main.temp)}°C</strong>
-              </p>
-              <p className="card-text mb-1">
-                Percepita: {Math.round(weather.main.feels_like)}°C
-              </p>
-              <p className="card-text mb-1">
-                Umidità: {weather.main.humidity}%
-              </p>
-            </Card.Body>
-          </Card>
-        </div>
-      )}
-    </Container>
+        {weather && !loading && <WeatherCard weather={weather} />}
+      </div>
+    </div>
   );
 }
 
